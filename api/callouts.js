@@ -20,18 +20,21 @@ const { env, configured, db } = require("./_lib");
 const KEY = "best-callouts";
 const MAX = 50;
 const isUrl = (u) => u == null || (typeof u === "string" && u.length <= 500 && /^https:\/\/[^\s"'<>]+$/.test(u));
+// pictures: kept only when they are plain https links (some coins carry ipfs:// ones), never a reason to refuse a callout
+const isLink = (u) => u == null || typeof u === "string";
+const https = (u) => (u && isUrl(u) ? u : null);
 const isStr = (s, n) => typeof s === "string" && s.length <= n;
 const isNum = (n) => typeof n === "number" && isFinite(n);
 
 function validItem(c) {
   return c && isStr(c.id, 80) && c.id && isStr(c.user, 80) && isStr(c.thesis, 300) &&
     (c.update == null || isStr(c.update, 300)) && (c.x == null || isStr(c.x, 40)) && isStr(c.wallet || "", 60) &&
-    isUrl(c.avatar) && isStr(c.at || "", 40) && [c.rank, c.mcap, c.peak, c.pnl, c.likes].every(isNum) &&
-    c.coin && isStr(c.coin.mint, 60) && isStr(c.coin.name || "", 60) && isStr(c.coin.symbol || "", 20) && isUrl(c.coin.image) && isNum(c.coin.mcap || 0);
+    isLink(c.avatar) && isStr(c.at || "", 40) && [c.rank, c.mcap, c.peak, c.pnl, c.likes].every(isNum) &&
+    c.coin && isStr(c.coin.mint, 60) && isStr(c.coin.name || "", 60) && isStr(c.coin.symbol || "", 20) && isLink(c.coin.image) && isNum(c.coin.mcap || 0);
 }
 function valid(d) {
   return d && Array.isArray(d.day) && Array.isArray(d.week) && d.day.length <= MAX && d.week.length <= MAX &&
-    d.day.length + d.week.length > 0 && isStr(d.updated, 40) && d.day.concat(d.week).every(validItem);
+    isStr(d.updated, 40) && d.day.concat(d.week).some(validItem);
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -189,7 +192,7 @@ async function writeMemes(data) {
 
 const load = async () => { const rows = await db(`kv?select=data&key=eq.${KEY}`); return rows && rows.length ? rows[0].data : null; };
 const save = (data) => db("kv?on_conflict=key", { method: "POST", body: [{ key: KEY, data, updated_at: new Date().toISOString() }], prefer: "resolution=merge-duplicates,return=minimal" });
-const pickItem = (c) => ({ rank: c.rank, id: c.id, user: c.user, x: c.x || null, avatar: c.avatar || null, wallet: c.wallet || "", thesis: c.thesis, update: c.update || null, at: c.at || "", mcap: c.mcap, peak: c.peak, pnl: c.pnl, likes: c.likes, views: isNum(c.views) ? c.views : 0, replies: isNum(c.replies) ? c.replies : 0, coin: { mint: c.coin.mint, name: c.coin.name || "", symbol: c.coin.symbol || "", image: c.coin.image || null, mcap: c.coin.mcap || 0 } });
+const pickItem = (c) => ({ rank: c.rank, id: c.id, user: c.user, x: c.x || null, avatar: https(c.avatar), wallet: c.wallet || "", thesis: c.thesis, update: c.update || null, at: c.at || "", mcap: c.mcap, peak: c.peak, pnl: c.pnl, likes: c.likes, views: isNum(c.views) ? c.views : 0, replies: isNum(c.replies) ? c.replies : 0, coin: { mint: c.coin.mint, name: c.coin.name || "", symbol: c.coin.symbol || "", image: https(c.coin.image), mcap: c.coin.mcap || 0 } });
 
 module.exports = async (req, res) => {
   if (!configured()) return res.status(503).json({ error: "not configured" });
@@ -209,7 +212,7 @@ module.exports = async (req, res) => {
       if (!env("CALLOUTS_SECRET") || !body || body.secret !== env("CALLOUTS_SECRET")) return res.status(401).json({ error: "unauthorized" });
       const d = body.data;
       if (!valid(d)) return res.status(400).json({ error: "these don't look like pump.fun callouts" });
-      const data = { updated: d.updated, source: "pump.fun best callouts", day: d.day.map(pickItem), week: d.week.map(pickItem) };
+      const data = { updated: d.updated, source: "pump.fun best callouts", day: d.day.filter(validItem).map(pickItem), week: d.week.filter(validItem).map(pickItem) }; // one odd callout is left out, the rest goes through
       // meme texts already written for a callout are kept
       const prev = await load().catch(() => null);
       const known = new Map(((prev && prev.week) || []).filter((c) => validAi(c.ai)).map((c) => [c.id, c.ai]));
