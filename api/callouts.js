@@ -113,12 +113,14 @@ VOICE: crypto twitter, straight from the trenches. You are a sleep-deprived dege
 - Use the slang where it falls naturally, never stacked: ser, anon, fren, gm, aped, bags, bagholder, jeet, jeeted, paper hands, diamond hands, cooked, we are so back, it is so over, send it, runner, trenches, rugged, dev, bundled, top blast, exit liquidity, ngmi, wagmi, up only, down bad, copium, hopium, generational wealth, few understand, probably nothing, touch grass, wagie, mcdonald's application, rent money, one more trade, trust me bro, this is financial advice (it is not), sir this is a casino.
 - Burlesque and self-deprecating. The joke is the degen's life around the trade, not the trade. Mom, wife, boss, landlord, the bank, HR, the mcdonald's manager, the therapist are welcome characters. Sleep, rent, the day job, family dinner, the phone at 3%, the wife's savings are welcome props.
 - Make the screen a small scene with a punchline. The absurd part is said flat, as if it were normal.
+- Each item comes with a "cast": the side character of that image. Build the scene around that character (when the template has no room for a character, use their world as the prop). It keeps the feed from being twenty jokes about the same mom.
 - Start from the trader's own words: keep or twist their best phrase, their typo, their one-word callout. A callout that only says "gg" or an emoji is a gift, play with how little it says.
 
 NEVER:
 - recite stats. At most ONE number in the whole image, and only when it is the punchline. Never put entry, profit and multiple together. Most images need no number at all.
 - summarize the callout or describe the trade like a report ("called at X, did Yx, up Z" is the worst possible answer).
 - explain the joke.
+- reuse the wording of the examples below, or the same punchline twice in one answer.
 - sound like an ad or a bot: no "to the moon", no "LFG", no "buckle up", no "let that sink in", no exclamation marks, no hashtags, no links, no emojis.
 
 The tone, shown on invented examples (never reuse them, never copy their jokes):
@@ -147,8 +149,8 @@ function prompt(todo) {
     const fields = Object.entries(TPLS[n].f).map(([k, [max, lines]]) => (lines ? `${k} (up to ${lines} lines, max ${max} characters per line)` : `${k} (max ${max} characters)`)).join(", ");
     return `- ${n}: ${TPLS[n].what}. Fields: ${fields}.`;
   }).join("\n");
-  const items = todo.map(({ c, tpl }, i) => ({
-    i, template: tpl, trader: c.user, coin: `$${c.coin.symbol || "coin"} (${c.coin.name || ""})`, callout: c.thesis, later_update: c.update || undefined,
+  const items = todo.map(({ c, tpl, cast }, i) => ({
+    i, template: tpl, cast, trader: c.user, coin: `$${c.coin.symbol || "coin"} (${c.coin.name || ""})`, callout: c.thesis, later_update: c.update || undefined,
     numbers_only_if_one_is_the_punchline: { called_at_market_cap: "$" + money(c.mcap), profit: c.pnl > 0 ? "+$" + money(c.pnl) : undefined, multiple: c.peak >= 1.5 ? c.peak + "x" : undefined }
   }));
   return `Templates:\n${tplHelp}\n\nItems:\n${JSON.stringify(items)}`;
@@ -186,11 +188,15 @@ async function grok(todo) {
 
 // adds { ai } to the callouts of the week that have none. Returns what happened, never throws.
 const BATCH = 5;
+// one side character per meme, dealt in turn like the templates, so the feed is not all mom and wife
+const CAST = ["mom", "the landlord", "the boss", "wife", "HR", "the bank", "the therapist", "the group chat", "little brother", "the uber driver", "the gym bro", "grandma", "the tax man", "the dog", "girlfriend's dad", "the barber", "the mcdonald's manager", "the neighbor", "the old roommate", "the dentist"];
 async function writeMemes(data) {
   const todo = assign(data.week);
   const report = { reused: data.week.length - todo.length, written: 0, failed: 0 };
   if (!todo.length) return report;
   if (!env("XAI_API_KEY")) { report.failed = todo.length; report.error = "XAI_API_KEY is not set"; return report; }
+  const first = hash(todo[0].c.id);
+  todo.forEach((t, i) => { t.cast = CAST[(first + i * 7) % CAST.length]; });
   // small batches sent together: a full week (25 callouts) in one request is too slow
   const batches = [];
   for (let i = 0; i < todo.length; i += BATCH) batches.push(todo.slice(i, i + BATCH));
