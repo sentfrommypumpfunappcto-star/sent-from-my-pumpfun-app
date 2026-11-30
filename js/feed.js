@@ -80,6 +80,8 @@
   // only a trailing signature goes: "sent from my pumpfun app at 100M?!!" keeps its joke
   const SIGRX = /\s*[-–—]?\s*sen[dt]?\s+(?:from|to)\s+(?:my|the|his)\s+pump(?:[.\s]?fun)?(?:\s+(?:super\s+)?(?:app|wallet))?[\s.!]*$/i;
   const strip = (s) => (s || "").trim().replace(SIGRX, "").replace(/\s+/g, " ").trim();
+  // what is shown of a callout: no links, no contract addresses (they are one click away on pump.fun)
+  const say = (s) => (s || "").replace(/https?:\/\/\S+/g, "").replace(/\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g, "").replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
   const cap = (s, n) => (s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s);
   const xNum = (n) => (n >= 10 ? Math.round(n) : n.toFixed(1)) + "x";
   const coinOf = (c) => c.coin || { mint: S.CA, symbol: "App", name: "Sent from my Pumpfun App", image: "assets/logo.png", mcap: 0 };
@@ -131,7 +133,7 @@
       <div class="today-row">${TODAY.map((c, i) => `
         <a class="tcard" href="${calloutLink(c)}" target="_blank" rel="noopener">
           <span class="tcard-top"><span class="tcard-av">${c.avatar ? `<img src="${esc(c.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-w="${esc(c.wallet)}">` : ident(c.wallet)}</span><b>${esc(c.user)}</b><i>#${i + 1}</i></span>
-          <p>${esc(cap(c.thesis.replace(/\s+/g, " "), 110))}</p>
+          <p>${esc(cap(say(c.thesis).replace(/\s+/g, " "), 110))}</p>
           <span class="tcard-coin">${coinImg(c)}<span>${esc(tkr(c))}</span>${profit(c) ? `<b class="up">${profit(c)}</b>` : ""}</span>
         </a>`).join("")}
       </div>
@@ -141,7 +143,7 @@
       <span class="fi-av co">${c.avatar ? `<img src="${esc(c.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-w="${esc(c.wallet)}">` : ident(c.wallet)}</span>
       <div>
         <div class="fi-top"><b>${esc(c.user)}</b>${c.x ? `<a href="https://x.com/${encodeURIComponent(c.x)}" target="_blank" rel="noopener">@${esc(c.x)}</a>` : `<span>${short(c.wallet)}</span>`}<span class="co-rank" title="Rank this week on pump.fun">#${c.rank}</span></div>
-        <p>${esc(c.thesis)}</p>
+        ${say(c.thesis) ? `<p class="co-say">${esc(say(c.thesis))}</p>` : ""}
         <span class="fi-media" style="--ar:${AR[c.meme.fmt]}"><img data-meme="${m}" src="${PIXEL}" alt="Meme made from ${esc(c.user)}'s callout"></span>
         ${c.coin ? coinChip(c) : ""}
         <div class="co-call"><span>Called at <b>${usd(c.mcap)}</b></span><span>Peak <b class="up">${xNum(c.peak)}</b></span><span>${ago(Date.parse(c.at))} on pump.fun</span></div>
