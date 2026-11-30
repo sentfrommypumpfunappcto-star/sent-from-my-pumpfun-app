@@ -135,21 +135,22 @@ function parseJson(text) {
   if (a < 0 || b <= a) throw new Error("no JSON in the answer");
   return JSON.parse(text.slice(a, b + 1));
 }
-// Responses API first (the current one), Chat Completions if it is refused
+// Responses API first (the current one), Chat Completions if it is refused. Low reasoning effort: these are
+// one-liners, and the default (high) does not fit in the time a function has.
 async function grok(todo) {
   const model = env("XAI_MODEL") || "grok-4.7";
   const headers = { "Content-Type": "application/json", Authorization: "Bearer " + env("XAI_API_KEY") };
   const messages = [{ role: "system", content: SYSTEM }, { role: "user", content: prompt(todo) }];
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 50000);
   try {
-    let r = await fetch("https://api.x.ai/v1/responses", { method: "POST", headers, signal: ctl.signal, body: JSON.stringify({ model, input: messages, store: false }) });
+    let r = await fetch("https://api.x.ai/v1/responses", { method: "POST", headers, signal: ctl.signal, body: JSON.stringify({ model, input: messages, store: false, reasoning: { effort: "low" } }) });
     let text;
     if (r.ok) {
       const j = await r.json();
       text = j.output_text || (j.output || []).flatMap((o) => o.content || []).map((p) => p.text || "").join("");
     } else if ([400, 404, 405, 422].includes(r.status)) {
       const first = `${r.status}: ${(await r.text()).slice(0, 160)}`;
-      r = await fetch("https://api.x.ai/v1/chat/completions", { method: "POST", headers, signal: ctl.signal, body: JSON.stringify({ model, messages, stream: false }) });
+      r = await fetch("https://api.x.ai/v1/chat/completions", { method: "POST", headers, signal: ctl.signal, body: JSON.stringify({ model, messages, stream: false, reasoning_effort: "low" }) });
       if (!r.ok) throw new Error(`xai ${r.status}: ${(await r.text()).slice(0, 160)} (responses api: ${first})`);
       const j = await r.json();
       text = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
@@ -160,21 +161,27 @@ async function grok(todo) {
 }
 
 // adds { ai } to the callouts of the week that have none. Returns what happened, never throws.
+const BATCH = 5;
 async function writeMemes(data) {
   const todo = assign(data.week);
   const report = { reused: data.week.length - todo.length, written: 0, failed: 0 };
   if (!todo.length) return report;
   if (!env("XAI_API_KEY")) { report.failed = todo.length; report.error = "XAI_API_KEY is not set"; return report; }
-  try {
-    const out = await grok(todo);
-    const byI = new Map((Array.isArray(out.items) ? out.items : []).map((it) => [Number(it.i), it.data]));
-    todo.forEach(({ c, tpl }, i) => {
-      const clean = cleanAi(tpl, byI.get(i));
-      if (clean) { c.ai = { tpl, data: clean }; report.written++; } else report.failed++;
-    });
-  } catch (e) {
-    report.failed = todo.length; report.error = String(e.message || e).slice(0, 300);
-  }
+  // small batches sent together: a full week (25 callouts) in one request is too slow
+  const batches = [];
+  for (let i = 0; i < todo.length; i += BATCH) batches.push(todo.slice(i, i + BATCH));
+  await Promise.all(batches.map(async (batch) => {
+    try {
+      const out = await grok(batch);
+      const byI = new Map((Array.isArray(out.items) ? out.items : []).map((it) => [Number(it.i), it.data]));
+      batch.forEach(({ c, tpl }, i) => {
+        const clean = cleanAi(tpl, byI.get(i));
+        if (clean) { c.ai = { tpl, data: clean }; report.written++; } else report.failed++;
+      });
+    } catch (e) {
+      report.failed += batch.length; report.error = String(e.message || e).slice(0, 300);
+    }
+  }));
   return report;
 }
 
