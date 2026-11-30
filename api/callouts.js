@@ -13,8 +13,8 @@
 // on the next update, so only new callouts cost anything. Without a key, or if Grok fails, the feed falls back
 // to the plain memes built in js/feed.js.
 //
-//   POST /api/callouts { regen: true | "all" } with "Authorization: Bearer CRON_SECRET"
-//        -> writes the missing meme texts again ("all": every one of them) on the stored callouts.
+//   POST /api/callouts { regen: true | "all" | "<template>" } with "Authorization: Bearer CRON_SECRET"
+//        -> writes the missing meme texts again ("all": every one, "search": those of one template) on the stored callouts.
 const { env, configured, db } = require("./_lib");
 
 const KEY = "best-callouts";
@@ -50,7 +50,7 @@ const TPLS = {
   call:       { what: "an incoming call screen. caller = who is calling, sub = the line under the name", f: { caller: [26], sub: [34] } },
   notes:      { what: "a Notes app list. title, items = short lines", f: { title: [50], items: [34, 5] } },
   cal:        { what: 'a calendar event. title, time like "3:07 AM", place, note = one line', f: { title: [40], time: [20], place: [30], note: [70] } },
-  search:     { what: "a search bar with autocomplete. query = what is typed, sugg = the suggestions that complete it", f: { query: [28], sugg: [28, 4] } },
+  search:     { what: "a search bar with autocomplete. query = what is typed, sugg = short endings that complete it. Each ending is shown on one line right after the query, so query plus one ending must stay under 30 characters", f: { query: [16], sugg: [22, 4] } },
   battery:    { what: 'a low battery alert that reads: "<percent> of battery remaining. <msg>"', f: { percent: [4], msg: [90] } },
   discord:    { what: "a Discord message by the trader. channel = channel name without #, msg = the message", f: { channel: [20], msg: [150] } },
   weather:    { what: 'a weather app. city = a place (can be a joke), temp like "19°", cond = the conditions line', f: { city: [20], temp: [5], cond: [34] } },
@@ -78,7 +78,9 @@ function cleanAi(tpl, data) {
     let v = data[k];
     if (typeof v === "number") v = String(v);
     if (typeof v !== "string" || !v.trim() || BAD.test(v)) return null;
-    out[k] = lines ? v.split("\n").map((l) => fit(l, max)).filter(Boolean).slice(0, lines).join("\n") : fit(v, max);
+    // a search suggestion is drawn after the query, on the same line
+    const room = tpl === "search" && k === "sugg" ? Math.min(max, 30 - (out.query || "").length) : max;
+    out[k] = lines ? v.split("\n").map((l) => fit(l, room)).filter(Boolean).slice(0, lines).join("\n") : fit(v, room);
     if (!out[k]) return null;
   }
   if (tpl === "review" && !/^[1-5]$/.test(out.stars)) out.stars = "5";
@@ -199,7 +201,7 @@ module.exports = async (req, res) => {
       if (body && body.regen && env("CRON_SECRET") && req.headers.authorization === "Bearer " + env("CRON_SECRET")) {
         const data = await load();
         if (!data) return res.status(404).json({ error: "no callouts yet" });
-        data.week.forEach((c) => { if (body.regen === "all" || !validAi(c.ai)) delete c.ai; });
+        data.week.forEach((c) => { if (body.regen === "all" || (c.ai && body.regen === c.ai.tpl) || !validAi(c.ai)) delete c.ai; });
         const ai = await writeMemes(data);
         await save(data);
         return res.status(200).json({ ok: true, ai });
