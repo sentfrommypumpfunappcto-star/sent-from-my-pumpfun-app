@@ -86,8 +86,24 @@
   const calloutLink = (c) => `https://pump.fun/coin/${coinOf(c).mint}?highlight_callout=${encodeURIComponent(c.id)}`;
   const tkr = (c) => "$" + (coinOf(c).symbol || "coin");
   const profit = (c) => (c.pnl > 0 ? "+" + usd(c.pnl) : null);
+  // Meme texts written by Grok (api/callouts.js): one Studio template per callout, fields already at the right length.
+  // theme and format of each template here; keep the list in sync with TPLS in api/callouts.js.
+  const AI_LOOK = {
+    mail: ["light", "square"], text: ["dark", "portrait"], notif: ["dark", "portrait"], airdrop: ["dark", "portrait"], receipt: ["light", "portrait"],
+    tweet: ["dark", "square"], screentime: ["dark", "portrait"], call: ["dark", "portrait"], notes: ["light", "square"], cal: ["light", "square"],
+    search: ["light", "square"], battery: ["dark", "square"], discord: ["dark", "square"], weather: ["dark", "portrait"], review: ["light", "square"],
+    nowplaying: ["dark", "square"], statement: ["light", "square"]
+  };
+  function aiMeme(c) {
+    const ai = c.ai, look = ai && AI_LOOK[ai.tpl];
+    if (!look || !ai.data || typeof ai.data !== "object" || Object.values(ai.data).some((v) => typeof v !== "string")) return null;
+    const who = { tweet: { name: c.user, handle: c.x || c.user }, discord: { user: c.user }, notif: { time: "3:07" } }[ai.tpl] || {};
+    return { tpl: ai.tpl, theme: look[0], fmt: look[1], data: { ...who, ...ai.data } };
+  }
   // the signature is already drawn by every template, so the meme says what the callout says besides it
   function calloutMeme(c) {
+    const written = aiMeme(c);
+    if (written) return written;
     let line = strip(c.thesis);
     if (line.length < 8) line = strip(c.update);
     if (line.length < 8) line = `Called ${tkr(c)} at ${usd(c.mcap)}.${profit(c) ? ` Up ${profit(c)}.` : ""}`;
@@ -106,10 +122,12 @@
   // coin images through pump.fun's own image CDN: many image_uri point to ipfs.io, which often fails to load
   const coinImg = (c) => { const k = coinOf(c), src = c.coin ? `https://images.pump.fun/coin-image/${encodeURIComponent(k.mint)}?variant=86x86` : k.image; return src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-w="${esc(k.mint)}">` : ident(k.mint); };
   const coinChip = (c) => `<a class="co-coin" href="https://pump.fun/coin/${encodeURIComponent(coinOf(c).mint)}" target="_blank" rel="noopener">${coinImg(c)}<span><b>${esc(coinOf(c).name || tkr(c))}</b><small>${esc(tkr(c))}${coinOf(c).mcap ? ` · ${usd(coinOf(c).mcap)} MC` : ""}</small></span>${profit(c) ? `<em class="up">${profit(c)}</em>` : ""}</a>`;
-  // the top 5 of the day, in a strip above the feed
+  // the top 5 of the day, in a strip above the feed. Past 36h without an update it shows its real date, not "Today".
+  const fresh = () => !calloutsAt || Date.now() - calloutsAt < 36 * 3600e3;
+  const dayLabel = () => new Date(calloutsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const todayHTML = () => !TODAY.length ? "" : `
     <section class="today" aria-label="Best callouts today">
-      <div class="today-head"><b>Today</b><small>Top ${TODAY.length} callouts on pump.fun</small></div>
+      <div class="today-head${fresh() ? "" : " old"}"><b>${fresh() ? "Today" : esc(dayLabel())}</b><small>Top ${TODAY.length} callouts on pump.fun${fresh() ? "" : " that day"}</small></div>
       <div class="today-row">${TODAY.map((c, i) => `
         <a class="tcard" href="${calloutLink(c)}" target="_blank" rel="noopener">
           <span class="tcard-top"><span class="tcard-av">${c.avatar ? `<img src="${esc(c.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-w="${esc(c.wallet)}">` : ident(c.wallet)}</span><b>${esc(c.user)}</b><i>#${i + 1}</i></span>
@@ -283,6 +301,22 @@
   S.on("memes:ready", () => { loadMedia(); buildStories(); });
   setInterval(() => $$("#feed [data-ts]").forEach((el) => { el.textContent = ago(+el.dataset.ts); }), 30000);
 
+  // the Today strip scrolls by dragging with a mouse (touch screens already swipe it)
+  let drag = null, dragged = false;
+  feed.addEventListener("mousedown", (e) => {
+    const row = e.button === 0 && e.target.closest(".today-row");
+    if (row) { drag = { row, x: e.clientX, left: row.scrollLeft }; dragged = false; }
+  });
+  addEventListener("mousemove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (!dragged && Math.abs(dx) < 6) return;
+    dragged = true; drag.row.classList.add("dragging"); drag.row.scrollLeft = drag.left - dx;
+  });
+  addEventListener("mouseup", () => { if (drag) { drag.row.classList.remove("dragging"); drag = null; } });
+  feed.addEventListener("dragstart", (e) => { if (e.target.closest(".today-row")) e.preventDefault(); });
+  // releasing a drag over a card must not open it
+  feed.addEventListener("click", (e) => { if (dragged && e.target.closest(".today-row")) { e.preventDefault(); e.stopPropagation(); dragged = false; } }, true);
   feed.addEventListener("click", async (e) => {
     const like = e.target.closest("[data-like]");
     if (like) {
