@@ -41,13 +41,22 @@ Puis **Deployments → … → Redeploy**. C'est tout.
 
 ---
 
-## 2. Mettre à jour les callouts : un clic
+## 2. Mettre à jour les callouts : automatique
 
-Le Feed affiche les meilleurs callouts de **tout pump.fun** (comme l'onglet Callouts > Meilleurs) : le top 5 du jour en bandeau, puis le best of de la semaine en memes. pump.fun ne laisse lire ces données qu'à ses propres pages, donc la mise à jour part de ton navigateur.
+Le Feed affiche les meilleurs callouts de **tout pump.fun** (comme l'onglet Callouts > Meilleurs) : le top 5 du jour en bandeau, puis le best of de la semaine en memes. pump.fun ne laisse lire ces données qu'à ses propres pages, donc la mise à jour part forcément d'un navigateur ouvert sur pump.fun.
 
-### Une seule fois
-1. Ouvre la page **`/update`** du site et **glisse le bouton « ↻ Best callouts »** dans ta barre de favoris (`Ctrl+Maj+B` pour l'afficher).
-2. Sur la même page, colle la **clé du site** (variable `CALLOUTS_SECRET` dans Vercel) et clique sur **Enregistrer**. Elle reste dans ce navigateur.
+### Automatique (recommandé) : une installation, puis plus rien
+1. Installe l'extension **Tampermonkey** dans Chrome.
+2. Dans `chrome://extensions`, ouvre les détails de Tampermonkey et active **Autoriser les scripts utilisateur** (ou le **mode développeur** en haut à droite si ce réglage n'apparaît pas).
+3. Ouvre **`/best-callouts.user.js`** sur le site et clique sur **Installer**.
+4. Va sur pump.fun : une petite fenêtre demande le **mot de passe du site** (variable `CALLOUTS_SECRET` dans Vercel), une seule fois.
 
-### Ensuite, à chaque fois
-Va sur https://pump.fun/?tab=top et clique sur **↻ Best callouts** dans tes favoris. Tu arrives sur `/update`, qui confirme l'envoi, et le Feed est à jour en une minute environ. Pas de GitHub, pas de redéploiement : les callouts sont rangés dans Supabase (table `kv`).
+Ensuite, chaque fois que pump.fun est ouvert sur cet ordinateur, le Feed se met à jour tout seul, au plus toutes les 3 heures. Pour forcer : menu de Tampermonkey > « Update the Feed now ». Pour passer la main à quelqu'un : il refait ces 4 étapes sur son ordinateur avec le mot de passe.
+
+### À la main (secours)
+Sur **`/update`**, glisse le bouton **« ↻ Best callouts »** dans ta barre de favoris. Sur https://pump.fun/?tab=top, clique dessus : tu arrives sur `/update` avec un aperçu, et rien n'est publié tant que tu n'as pas cliqué sur **Publier** avec le mot de passe.
+
+### Les textes des memes
+À chaque mise à jour, Grok (variable `XAI_API_KEY` dans Vercel) écrit le texte de chaque meme de la semaine pour un des 17 modèles du Studio, avec une longueur calée sur le modèle et une répartition égale entre les modèles. Un texte déjà écrit est gardé, seuls les nouveaux callouts sont envoyés à Grok. Sans clé ou en cas de panne, le Feed retombe sur les memes automatiques : rien ne casse.
+
+Pas de GitHub, pas de redéploiement : les callouts sont rangés dans Supabase (table `kv`).
