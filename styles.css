@@ -582,6 +582,7 @@ textarea { resize: vertical; min-height: 80px; }
 @media (hover: hover) { .today-row { cursor: grab; } }
 .today-row.dragging { cursor: grabbing; scroll-snap-type: none; user-select: none; }
 .today-row.dragging .tcard { pointer-events: none; }
+.co-say { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .today-head.old b::before { background: var(--dim); box-shadow: none; }
 .tcard { flex: none; width: 210px; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: inherit; scroll-snap-align: start; transition: border-color .2s; }
 .tcard:hover { border-color: var(--line-2); }
