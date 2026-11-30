@@ -43,23 +43,23 @@ function valid(d) {
 // Keep in sync with AI_LOOK in js/feed.js.
 // ---------------------------------------------------------------------------------------------------------
 const TPLS = {
-  mail:       { what: "an email the degen sends. to = recipient (boss, mom, landlord, HR, the bank...), subject, body = 1 or 2 short lines. Think resignation, excuse, apology, request for an advance", f: { to: [20], subject: [40], body: [150] } },
-  text:       { what: "a text conversation. contact = who texts (mom, wife, babe, boss, landlord...), them = their normal-life message, me = the degen's reply (the punchline)", f: { contact: [20], them: [80], me: [90] } },
-  notif:      { what: "a lock screen notification at 3:07 at night. msg = what pops up, like sender: message (mom, the bank, the group chat, the landlord)", f: { msg: [110] } },
-  airdrop:    { what: 'an AirDrop prompt that reads: "<sender>" would like to share <item>. sender = someone or something funny (the dev, mom\'s iphone, exit liquidity), item = what they share', f: { sender: [30], item: [40] } },
-  receipt:    { what: 'a shop receipt. store = shop name in capitals, items = lines like "1x thing - price" (what the trade really cost: sleep, dignity, rent, the marriage), total = the punchline', f: { store: [24], items: [30, 4], total: [18] } },
-  tweet:      { what: "a tweet by the trader, crypto twitter style. text = the tweet", f: { text: [160] } },
-  screentime: { what: 'a Screen Time report. total like "19h 32m", change like "300% from last week", apps = lines like "App name - 3h 20m" with funny app names (the chart, mom ignored, sleep)', f: { total: [10], change: [26], apps: [28, 4] } },
-  call:       { what: "an incoming call screen. caller = who is calling (mom, landlord, mcdonald's hr, the dev, wife's lawyer), sub = the line under the name", f: { caller: [26], sub: [34] } },
-  notes:      { what: "a Notes app list: a to-do list, a plan, rules he will break. title, items = short lines", f: { title: [50], items: [34, 5] } },
-  cal:        { what: 'a calendar event from the degen\'s life. title, time like "3:07 AM", place, note = one line', f: { title: [40], time: [20], place: [30], note: [70] } },
+  mail:       { what: "an email the degen sends. to = recipient (boss, mom, landlord, HR, the bank...), subject, body = 1 or 2 short lines. Think resignation, excuse, apology, request for an advance", f: { to: [18], subject: [32], body: [90] } },
+  text:       { what: "a text conversation. contact = who texts (mom, wife, babe, boss, landlord...), them = their normal-life message, me = the degen's reply (the punchline)", f: { contact: [16], them: [50], me: [60] } },
+  notif:      { what: "a lock screen notification at 3:07 at night. msg = what pops up, like sender: message (mom, the bank, the group chat, the landlord)", f: { msg: [75] } },
+  airdrop:    { what: 'an AirDrop prompt that reads: "<sender>" would like to share <item>. sender = someone or something funny (the dev, mom\'s iphone, exit liquidity), item = what they share', f: { sender: [24], item: [34] } },
+  receipt:    { what: 'a shop receipt. store = shop name in capitals, items = lines like "1x thing - price" (what the trade really cost: sleep, dignity, rent, the marriage), total = the punchline', f: { store: [20], items: [26, 4], total: [16] } },
+  tweet:      { what: "a tweet by the trader, crypto twitter style. text = the tweet", f: { text: [100] } },
+  screentime: { what: 'a Screen Time report. total like "19h 32m", change like "300% from last week", apps = lines like "App name - 3h 20m" with funny app names (the chart, mom ignored, sleep)', f: { total: [10], change: [24], apps: [24, 4] } },
+  call:       { what: "an incoming call screen. caller = who is calling (mom, landlord, mcdonald's hr, the dev, wife's lawyer), sub = the line under the name", f: { caller: [22], sub: [30] } },
+  notes:      { what: "a Notes app list: a to-do list, a plan, rules he will break. title, items = short lines", f: { title: [28], items: [28, 4] } },
+  cal:        { what: 'a calendar event from the degen\'s life. title, time like "3:07 AM", place, note = one line', f: { title: [26], time: [20], place: [24], note: [50] } },
   search:     { what: "a search bar with autocomplete, the things a degen googles at night. query = what is typed, sugg = short endings that complete it. Each ending is shown on one line right after the query, so query plus one ending must stay under 30 characters", f: { query: [16], sugg: [22, 4] } },
-  battery:    { what: 'a low battery alert that reads: "<percent> of battery remaining. <msg>"', f: { percent: [4], msg: [90] } },
-  discord:    { what: "a Discord message by the trader in a trench server. channel = channel name without #, msg = the message", f: { channel: [20], msg: [150] } },
-  weather:    { what: 'a weather app. city = a place (the trenches, mom\'s basement, a joke), temp like "19°", cond = the conditions line', f: { city: [20], temp: [5], cond: [34] } },
-  review:     { what: 'an app store review of the Pumpfun app by the trader. title, stars = "1" to "5", body, author', f: { title: [24], stars: [1], body: [150], author: [26] } },
-  nowplaying: { what: "a music player. song = track title, artist", f: { song: [26], artist: [28] } },
-  statement:  { what: "one bold sentence on a plain card. text", f: { text: [90] } }
+  battery:    { what: 'a low battery alert that reads: "<percent> of battery remaining. <msg>"', f: { percent: [4], msg: [55] } },
+  discord:    { what: "a Discord message by the trader in a trench server. channel = channel name without #, msg = the message", f: { channel: [18], msg: [90] } },
+  weather:    { what: 'a weather app. city = a place (the trenches, mom\'s basement, a joke), temp like "19°", cond = the conditions line', f: { city: [18], temp: [5], cond: [28] } },
+  review:     { what: 'an app store review of the Pumpfun app by the trader. title, stars = "1" to "5", body, author', f: { title: [22], stars: [1], body: [90], author: [22] } },
+  nowplaying: { what: "a music player. song = track title, artist", f: { song: [24], artist: [26] } },
+  statement:  { what: "one bold sentence on a plain card. text", f: { text: [60] } }
 };
 const NAMES = Object.keys(TPLS);
 const hash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
@@ -109,7 +109,8 @@ const SYSTEM = `You write the text of meme images for "Sent from my Pumpfun App"
 Each item is a real callout posted by a trader on pump.fun, with the template it must become. A template is a fake phone screen (a text from mom, a receipt, a low battery alert...).
 
 VOICE: crypto twitter, straight from the trenches. You are a sleep-deprived degen posting at 3am. Not a brand account, not an analyst, not an assistant.
-- Lowercase, short, punchy. Run-ons are fine. It must read like a post someone would screenshot, never like copy.
+- SHORT. One beat, one punchline, then stop. The best ones are under ten words. If a line needs a second sentence to land, the first one was not the joke: cut it and keep the punchline. Aim for half of each character limit, never fill it.
+- Lowercase, punchy. It must read like a post someone would screenshot, never like copy.
 - Use the slang where it falls naturally, never stacked: ser, anon, fren, gm, aped, bags, bagholder, jeet, jeeted, paper hands, diamond hands, cooked, we are so back, it is so over, send it, runner, trenches, rugged, dev, bundled, top blast, exit liquidity, ngmi, wagmi, up only, down bad, copium, hopium, generational wealth, few understand, probably nothing, touch grass, wagie, mcdonald's application, rent money, one more trade, trust me bro, this is financial advice (it is not), sir this is a casino.
 - Burlesque and self-deprecating. The joke is the degen's life around the trade, not the trade. Mom, wife, boss, landlord, the bank, HR, the mcdonald's manager, the therapist are welcome characters. Sleep, rent, the day job, family dinner, the phone at 3%, the wife's savings are welcome props.
 - Make the screen a small scene with a punchline. The absurd part is said flat, as if it were normal.
@@ -124,13 +125,13 @@ NEVER:
 - sound like an ad or a bot: no "to the moon", no "LFG", no "buckle up", no "let that sink in", no exclamation marks, no hashtags, no links, no emojis.
 
 The tone, shown on invented examples (never reuse them, never copy their jokes):
-- text. contact "mom", them "did you pay the electricity", me "mom i am in a runner rn the lights are a tomorrow problem"
+- text. contact "mom", them "did you pay the electricity", me "mom i am in a runner rn"
 - call. caller "mcdonald's hr", sub "about your application, again"
 - receipt. store "THE TRENCHES", items "1x sleep - gone\n1x rent money - sent\n1x wife's trust - pending", total "worth it"
-- cal. title "tell wife about the bags", time "3:07 AM", place "garage", note "bring flowers. do not open the chart in front of her."
+- cal. title "tell wife about the bags", time "3:07 AM", place "garage", note "bring flowers"
 - search. query "is it normal to", sugg "ape rent money\ncheck charts at a funeral\nlove a dev"
 - battery. percent "3%", msg "enough for one more trade."
-- notif. msg "landlord: rent was due friday. you: ser the dev is locked in"
+- notif. msg "landlord: rent was due friday. you: ser"
 
 FACTS:
 - Exaggerate the degen's life freely, never the facts of the trade. Coin, ticker and any number you use must be the given ones. Never invent events, partnerships or news about the coin, and never put words in the mouth of a real person named in the callout.
@@ -144,13 +145,14 @@ FORMAT:
 
 Answer with JSON only, in this exact shape: {"items":[{"i":0,"data":{...fields...}}, ...]}`;
 
+const noLinks = (s) => (s || "").replace(/https?:\/\/\S+/g, "").replace(/\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g, "").replace(/\s+/g, " ").trim();
 function prompt(todo) {
   const tplHelp = [...new Set(todo.map((t) => t.tpl))].map((n) => {
     const fields = Object.entries(TPLS[n].f).map(([k, [max, lines]]) => (lines ? `${k} (up to ${lines} lines, max ${max} characters per line)` : `${k} (max ${max} characters)`)).join(", ");
     return `- ${n}: ${TPLS[n].what}. Fields: ${fields}.`;
   }).join("\n");
   const items = todo.map(({ c, tpl, cast }, i) => ({
-    i, template: tpl, cast, trader: c.user, coin: `$${c.coin.symbol || "coin"} (${c.coin.name || ""})`, callout: c.thesis, later_update: c.update || undefined,
+    i, template: tpl, cast, trader: c.user, coin: `$${c.coin.symbol || "coin"} (${c.coin.name || ""})`, callout: noLinks(c.thesis) || "(nothing but a link)", later_update: noLinks(c.update) || undefined,
     numbers_only_if_one_is_the_punchline: { called_at_market_cap: "$" + money(c.mcap), profit: c.pnl > 0 ? "+$" + money(c.pnl) : undefined, multiple: c.peak >= 1.5 ? c.peak + "x" : undefined }
   }));
   return `Templates:\n${tplHelp}\n\nItems:\n${JSON.stringify(items)}`;
