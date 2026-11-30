@@ -21,6 +21,7 @@
   button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
   .status { margin-top: 16px; padding: 14px; border-radius: 12px; background: var(--surface-2); white-space: pre-line; }
   .ok { color: var(--green); } .err { color: var(--red); }
+  ol { margin: 0 0 10px; padding-left: 20px; } li { margin-bottom: 6px; }
   code { background: var(--surface-2); padding: 1px 6px; border-radius: 6px; font-size: 13px; }
   a { color: var(--green); }
 </style>
@@ -28,30 +29,41 @@
 <body>
 <main>
   <h1>Mise à jour des callouts</h1>
-  <p class="dim">Un clic sur pump.fun, et les meilleurs callouts du jour et de la semaine arrivent dans le Feed.</p>
+  <p class="dim">Les meilleurs callouts du jour et de la semaine de pump.fun, envoyés dans le Feed depuis ton navigateur.</p>
 
   <div class="status" id="status" hidden></div>
 
-  <section class="card">
-    <h2>1. Le bouton (une seule fois)</h2>
-    <p>Affiche ta barre de favoris (<code>Ctrl+Maj+B</code>, ou <code>Cmd+Maj+B</code> sur Mac), puis <b>glisse ce bouton dedans</b> :</p>
-    <a class="bm" id="bookmarklet" href="#">↻ Best callouts</a>
-    <p><small>Marche sur Chrome, Brave et Edge.</small></p>
+  <section class="card" id="preview" hidden>
+    <h2>Callouts reçus de pump.fun</h2>
+    <p id="previewText"></p>
+    <label for="secret2">Mot de passe du site</label>
+    <input id="secret2" type="password" autocomplete="off" spellcheck="false">
+    <button type="button" id="publish">Publier dans le Feed</button>
+    <button type="button" class="ghost" id="cancel">Annuler</button>
   </section>
 
   <section class="card">
-    <h2>2. La clé du site (une seule fois)</h2>
-    <p>C'est la valeur de <code>CALLOUTS_SECRET</code> dans Vercel. Elle empêche n'importe qui de remplir ton Feed.</p>
-    <label for="secret">Clé du site</label>
+    <h2>Automatique (recommandé)</h2>
+    <p>Un petit script met le Feed à jour tout seul chaque fois que tu ouvres pump.fun sur cet ordinateur (au plus toutes les 3 heures).</p>
+    <ol>
+      <li>Installe l'extension <a href="https://www.tampermonkey.net/" target="_blank" rel="noopener">Tampermonkey</a> dans Chrome.</li>
+      <li>Dans <code>chrome://extensions</code>, ouvre les détails de Tampermonkey et active <b>Autoriser les scripts utilisateur</b> (ou le <b>mode développeur</b> si tu ne vois pas ce réglage).</li>
+      <li>Ouvre <a href="best-callouts.user.js">le script</a> et clique sur <b>Installer</b>.</li>
+      <li>Va sur pump.fun : une petite fenêtre te demande le mot de passe du site, une seule fois.</li>
+    </ol>
+    <p><small>Menu de Tampermonkey : « Update the Feed now » pour forcer une mise à jour.</small></p>
+  </section>
+
+  <section class="card">
+    <h2>À la main (secours)</h2>
+    <p>Affiche ta barre de favoris (<code>Ctrl+Maj+B</code>), <b>glisse ce bouton dedans</b>, puis clique dessus quand tu es sur <a href="https://pump.fun/?tab=top" target="_blank" rel="noopener">pump.fun</a> :</p>
+    <a class="bm" id="bookmarklet" href="#">↻ Best callouts</a>
+    <p><small>Tu reviens ici avec un aperçu, et rien n'est publié tant que tu n'as pas cliqué sur « Publier ».</small></p>
+    <label for="secret">Mot de passe du site (pour ne pas le retaper)</label>
     <input id="secret" type="password" autocomplete="off" spellcheck="false">
     <button type="button" id="save">Enregistrer</button>
-    <button type="button" class="ghost" id="forget">Effacer la clé</button>
-    <p><small>Elle reste dans ce navigateur uniquement.</small></p>
-  </section>
-
-  <section class="card">
-    <h2>3. Ensuite, à chaque mise à jour</h2>
-    <p>Va sur <a href="https://pump.fun/?tab=top" target="_blank" rel="noopener">pump.fun</a> et clique sur <b>↻ Best callouts</b> dans tes favoris. Tu reviens ici, et le Feed est à jour en une minute environ.</p>
+    <button type="button" class="ghost" id="forget">Effacer</button>
+    <p><small>C'est la valeur de <code>CALLOUTS_SECRET</code> dans Vercel. Il reste dans ce navigateur uniquement.</small></p>
   </section>
 </main>
 
@@ -102,31 +114,44 @@
   $("secret").value = store.get("secret");
   $("save").addEventListener("click", () => {
     store.set("secret", $("secret").value.trim());
-    say(store.get("secret") ? "Enregistré. Tu peux utiliser le bouton sur pump.fun." : "Il manque la clé.", store.get("secret") ? "ok" : "err");
+    say(store.get("secret") ? "Enregistré dans ce navigateur." : "Il manque le mot de passe.", store.get("secret") ? "ok" : "err");
   });
-  $("forget").addEventListener("click", () => { store.set("secret", ""); $("secret").value = ""; say("Clé effacée de ce navigateur.", "ok"); });
+  $("forget").addEventListener("click", () => { store.set("secret", ""); $("secret").value = ""; say("Mot de passe effacé de ce navigateur.", "ok"); });
 
-  // ---------- incoming callouts: sent to the site (api/callouts.js checks them and stores them in Supabase)
-  async function incoming() {
+  // ---------- incoming callouts: shown first, sent only when you click Publish
+  // (a link to this page can carry anything, so nothing leaves without your click and your password)
+  let pending = null;
+  function incoming() {
     if (location.hash.length < 2) return;
     let d;
     try { d = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { d = null; }
     history.replaceState(null, "", location.pathname);
     if (!d || !Array.isArray(d.day) || !Array.isArray(d.week)) { say("Les données reçues ne ressemblent pas à des callouts. Rien n'a été envoyé.", "err"); return; }
-    const secret = store.get("secret");
-    if (!secret) { say("Callouts reçus, mais la clé du site n'est pas enregistrée. Remplis l'étape 2, puis reclique sur le bouton depuis pump.fun.", "err"); return; }
-    say(`Envoi de ${d.day.length + d.week.length} callouts…`);
+    pending = d;
+    const names = (l) => l.slice(0, 3).map((c) => `${c.user} ($${(c.coin && c.coin.symbol) || "?"})`).join(", ") || "aucun";
+    $("previewText").textContent = `${d.day.length} callouts du jour (${names(d.day)}…) et ${d.week.length} de la semaine (${names(d.week)}…).`;
+    $("secret2").value = store.get("secret");
+    $("preview").hidden = false;
+  }
+  $("cancel").addEventListener("click", () => { pending = null; $("preview").hidden = true; say("Annulé, rien n'a été envoyé.", "ok"); });
+  $("publish").addEventListener("click", async () => {
+    const secret = $("secret2").value.trim();
+    if (!pending) return;
+    if (!secret) { say("Il manque le mot de passe du site.", "err"); return; }
+    $("publish").disabled = true;
+    say(`Envoi de ${pending.day.length + pending.week.length} callouts… (jusqu'à une minute quand de nouveaux memes sont écrits)`);
     try {
-      const r = await fetch("/api/callouts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secret, data: d }) });
+      const r = await fetch("/api/callouts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secret, data: pending }) });
       const j = await r.json().catch(() => ({}));
-      if (r.status === 401) throw new Error("la clé du site est refusée");
+      if (r.status === 401) throw new Error("le mot de passe est refusé");
       if (!r.ok) throw new Error(j.error || "erreur " + r.status);
-      const top = (d.day.slice(0, 3).map((c) => c.user).join(", ")) || "—";
-      say(`C'est fait ✓ ${d.day.length} callouts du jour (${top}…) et ${d.week.length} de la semaine.\nLe Feed se met à jour d'ici une minute.`, "ok");
+      const ai = j.ai || {};
+      say(`C'est fait ✓ ${j.day} callouts du jour et ${j.week} de la semaine.` + (ai.written ? `\n${ai.written} nouveaux textes de memes.` : "") + (ai.error ? `\nTextes des memes : ${ai.error}` : "") + "\nLe Feed se met à jour d'ici une minute.", "ok");
+      pending = null; $("preview").hidden = true;
     } catch (e) {
       say("Échec de l'envoi : " + e.message, "err");
-    }
-  }
+    } finally { $("publish").disabled = false; }
+  });
   incoming();
 })();
 </script>
